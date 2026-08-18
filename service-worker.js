@@ -1,10 +1,9 @@
-const CACHE_NAME = "car-smart-display-v24";
+const CACHE_NAME = "car-smart-display-v25";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
-  "./vendor/three/three.min.js",
   "./manifest.json",
   "./favicon.svg"
 ];

@@ -1012,178 +1012,161 @@ function ensureMapVehicleRenderer() {
 }
 
 function createVehicleRenderer(container, width, height, isPreview) {
-  if (!window.THREE || !container) return null;
-
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(width, height, false);
-  renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.setClearColor(0x000000, 0);
-  container.replaceChildren(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(isPreview ? 30 : 34, width / height, 0.1, 50);
-  camera.position.set(isPreview ? 5.8 : 5.2, isPreview ? 4.8 : 6.4, isPreview ? 7.2 : 6.8);
-  camera.lookAt(0, 0.7, 0);
-
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x243038, 2.25));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
-  keyLight.position.set(-4, 8, 6);
-  scene.add(keyLight);
-
-  const vehicle = new THREE.Group();
-  vehicle.rotation.y = isPreview ? -0.16 : 0;
-  scene.add(vehicle);
-
-  return { renderer, scene, camera, vehicle, model: null, color: null, isPreview };
+  if (!container) return null;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * pixelRatio);
+  canvas.height = Math.round(height * pixelRatio);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  container.replaceChildren(canvas);
+  return { canvas, context: canvas.getContext("2d"), width, height, pixelRatio, model: null, color: null, isPreview };
 }
 
 function renderVehicleModel(controller, model, color) {
   if (!controller || (controller.model === model && controller.color === color)) return;
-  controller.vehicle.traverse((object) => {
-    if (!object.isMesh) return;
-    object.geometry?.dispose();
-    if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
-    else object.material?.dispose();
-  });
-  controller.vehicle.clear();
-
   const spec = VEHICLE_SPECS[model] || VEHICLE_SPECS[DEFAULT_SETTINGS.vehicleModel];
-  const bodyMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.42 });
-  const glassMaterial = new THREE.MeshStandardMaterial({ color: 0x17232d, roughness: 0.08, metalness: 0.42 });
-  const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: 0.62, metalness: 0.18 });
-  const trimMaterial = new THREE.MeshStandardMaterial({ color: 0x2d3034, roughness: 0.38, metalness: 0.7 });
-  const rimMaterial = new THREE.MeshStandardMaterial({ color: 0xbfc3c7, roughness: 0.2, metalness: 0.9 });
-  const lightMaterial = new THREE.MeshBasicMaterial({ color: 0xf3fbff });
-  const tailMaterial = new THREE.MeshBasicMaterial({ color: 0xff4f52 });
+  const { context, width, height, pixelRatio } = controller;
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  context.clearRect(0, 0, width, height);
+  context.save();
 
-  addVehicleTrapezoid(controller.vehicle, [spec.width, spec.bodyHeight, spec.length], [0, 0.58, 0], bodyMaterial, 0.92, 0.96);
-  addVehicleBox(controller.vehicle, [spec.width * 0.91, spec.bodyHeight * 0.34, spec.length * 0.96], [0, 0.32, 0], darkMaterial);
-  addVehicleBox(controller.vehicle, [spec.width * 0.9, 0.14, spec.length * 0.29], [0, 0.91, spec.length * 0.31], bodyMaterial);
-
-  if (spec.type === "pickup") {
-    addVehicleTrapezoid(controller.vehicle, [spec.width * 0.91, spec.cabinHeight, spec.cabinLength], [0, 1.02, spec.cabinZ], bodyMaterial, 0.9, 0.94);
-    const bedLength = spec.length * 0.34;
-    addVehicleBox(controller.vehicle, [spec.width * 0.82, 0.36, bedLength], [0, 0.84, -spec.length * 0.31], darkMaterial);
-    addVehicleBox(controller.vehicle, [0.1, 0.52, bedLength], [-spec.width * 0.43, 0.95, -spec.length * 0.31], bodyMaterial);
-    addVehicleBox(controller.vehicle, [0.1, 0.52, bedLength], [spec.width * 0.43, 0.95, -spec.length * 0.31], bodyMaterial);
-  } else {
-    addVehicleTrapezoid(
-      controller.vehicle,
-      [spec.width * (spec.type === "van" ? 0.94 : 0.84), spec.cabinHeight, spec.cabinLength],
-      [0, 0.92 + spec.cabinHeight / 2, spec.cabinZ],
-      bodyMaterial,
-      spec.type === "van" ? 0.94 : 0.76,
-      spec.type === "sport" ? 0.68 : 0.78
-    );
-
-    if (spec.type !== "van") {
-      addVehicleEllipsoid(
-        controller.vehicle,
-        [spec.width * 0.49, spec.bodyHeight * 0.54, spec.length * 0.48],
-        [0, 0.76, 0],
-        bodyMaterial
-      );
-      addVehicleEllipsoid(
-        controller.vehicle,
-        [spec.width * 0.39, spec.cabinHeight * 0.62, spec.cabinLength * 0.49],
-        [0, 1.12 + spec.cabinHeight * 0.42, spec.cabinZ],
-        glassMaterial
-      );
-    }
+  if (controller.isPreview) {
+    const scale = Math.min(width / 72, height / 72) * 1.18;
+    context.translate(width / 2, height / 2 + 2);
+    context.rotate(-0.28);
+    context.scale(scale, scale);
+    context.translate(-36, -36);
   }
 
-  const windowWidth = spec.width * 0.72;
-  const windshieldZ = spec.cabinZ + spec.cabinLength / 2 + 0.012;
-  addVehicleBox(controller.vehicle, [windowWidth, spec.cabinHeight * 0.48, 0.045], [0, 1.02 + spec.cabinHeight * 0.48, windshieldZ], glassMaterial);
-  addVehicleBox(controller.vehicle, [spec.width * 0.74, 0.045, spec.cabinLength * 0.58], [0, 1.31 + spec.cabinHeight * 0.62, spec.cabinZ], glassMaterial);
-  addVehicleBox(controller.vehicle, [spec.width * 0.73, spec.cabinHeight * 0.42, 0.045], [0, 1.02 + spec.cabinHeight * 0.45, spec.cabinZ - spec.cabinLength / 2], glassMaterial);
-
-  [-1, 1].forEach((side) => {
-    addVehicleBox(controller.vehicle, [0.04, spec.cabinHeight * 0.42, spec.cabinLength * 0.52], [side * spec.width * 0.425, 1.13 + spec.cabinHeight * 0.34, spec.cabinZ], glassMaterial);
-    addVehicleBox(controller.vehicle, [0.16, 0.1, 0.3], [side * spec.width * 0.55, 1.18, spec.cabinZ + spec.cabinLength * 0.29], darkMaterial);
-  });
-
-  addVehicleBox(controller.vehicle, [spec.width * 0.5, 0.2, 0.055], [0, 0.6, spec.length / 2 + 0.035], darkMaterial);
-  addVehicleBox(controller.vehicle, [spec.width * 0.76, 0.1, 0.08], [0, 0.37, spec.length / 2 + 0.05], trimMaterial);
-  addVehicleBox(controller.vehicle, [spec.width * 0.72, 0.08, 0.08], [0, 0.38, -spec.length / 2 - 0.05], trimMaterial);
-
-  const wheelZ = spec.length * 0.31;
-  [-1, 1].forEach((side) => {
-    [-wheelZ, wheelZ].forEach((z) => {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, 0.24, 24), darkMaterial);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(side * (spec.width / 2 + 0.08), 0.42, z);
-      controller.vehicle.add(wheel);
-
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.56, spec.wheelRadius * 0.56, 0.252, 12), rimMaterial);
-      rim.rotation.z = Math.PI / 2;
-      rim.position.copy(wheel.position);
-      controller.vehicle.add(rim);
-    });
-  });
-
-  [-0.52, 0.52].forEach((side) => {
-    addVehicleBox(controller.vehicle, [0.34, 0.18, 0.05], [side * spec.width * 0.55, 0.67, spec.length / 2 + 0.025], lightMaterial);
-    addVehicleBox(controller.vehicle, [0.32, 0.16, 0.05], [side * spec.width * 0.55, 0.68, -spec.length / 2 - 0.025], tailMaterial);
-  });
-
-  const shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 32), shadowMaterial);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(spec.width * 0.7, spec.length * 0.45, 1);
-  shadow.position.y = 0.04;
-  controller.vehicle.add(shadow);
-
-  const scale = controller.isPreview ? 1.22 : 0.96;
-  controller.vehicle.scale.setScalar(scale);
+  drawNavigationVehicle(context, spec.type, color);
+  context.restore();
   controller.model = model;
   controller.color = color;
-  controller.renderer.render(controller.scene, controller.camera);
 }
 
-function addVehicleBox(group, size, position, material) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
-  mesh.position.set(...position);
-  group.add(mesh);
-  return mesh;
+function drawNavigationVehicle(context, type, color) {
+  const widths = { sport: 28, fastback: 31, sedan: 32, hatchback: 34, city: 35, crossover: 36, suv: 38, pickup: 36, van: 40 };
+  const bodyWidth = widths[type] || 33;
+  const centerX = 36;
+  const left = centerX - bodyWidth / 2;
+  const right = centerX + bodyWidth / 2;
+  const frontY = type === "sport" ? 6 : 7;
+  const rearY = type === "city" ? 63 : 66;
+
+  context.save();
+  context.shadowColor = "rgba(0,0,0,0.48)";
+  context.shadowBlur = 7;
+  context.shadowOffsetY = 5;
+  context.fillStyle = "rgba(0,0,0,0.34)";
+  context.beginPath();
+  context.ellipse(centerX, 39, bodyWidth * 0.58, 29, 0, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  context.fillStyle = "#111317";
+  [18, 54].forEach((wheelY) => {
+    drawRoundedRect(context, left - 3, wheelY - 7, 5, 14, 2);
+    context.fill();
+    drawRoundedRect(context, right - 2, wheelY - 7, 5, 14, 2);
+    context.fill();
+  });
+
+  const bodyGradient = context.createLinearGradient(left, 0, right, 0);
+  bodyGradient.addColorStop(0, adjustVehicleColor(color, -36));
+  bodyGradient.addColorStop(0.42, color);
+  bodyGradient.addColorStop(0.7, adjustVehicleColor(color, 42));
+  bodyGradient.addColorStop(1, adjustVehicleColor(color, -24));
+  context.fillStyle = bodyGradient;
+  context.strokeStyle = "rgba(255,255,255,0.8)";
+  context.lineWidth = 1.15;
+  context.beginPath();
+  context.moveTo(centerX - bodyWidth * 0.25, frontY);
+  context.quadraticCurveTo(left + 2, frontY + 5, left, frontY + 15);
+  context.lineTo(left, rearY - 8);
+  context.quadraticCurveTo(left + 2, rearY, centerX, rearY);
+  context.quadraticCurveTo(right - 2, rearY, right, rearY - 8);
+  context.lineTo(right, frontY + 15);
+  context.quadraticCurveTo(right - 2, frontY + 5, centerX + bodyWidth * 0.25, frontY);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  if (type === "pickup") {
+    context.fillStyle = "#20262b";
+    drawRoundedRect(context, left + 4, 43, bodyWidth - 8, 18, 3);
+    context.fill();
+    context.strokeStyle = adjustVehicleColor(color, -45);
+    context.stroke();
+    drawVehicleGlass(context, left + 4, 18, bodyWidth - 8, 21, 4);
+  } else if (type === "van") {
+    drawVehicleGlass(context, left + 4, 13, bodyWidth - 8, 43, 5);
+    context.fillStyle = "rgba(255,255,255,0.2)";
+    context.fillRect(left + 5, 33, bodyWidth - 10, 1);
+  } else {
+    const glassStart = type === "sport" ? 27 : type === "city" ? 20 : 22;
+    const glassHeight = type === "sport" ? 24 : type === "hatchback" ? 34 : 31;
+    drawVehicleGlass(context, left + 5, glassStart, bodyWidth - 10, glassHeight, 5);
+  }
+
+  context.strokeStyle = "rgba(255,255,255,0.36)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(centerX, frontY + 3);
+  context.lineTo(centerX, 20);
+  context.stroke();
+
+  context.fillStyle = "#f6fbff";
+  drawRoundedRect(context, left + 4, frontY + 5, 7, 3, 1.5);
+  context.fill();
+  drawRoundedRect(context, right - 11, frontY + 5, 7, 3, 1.5);
+  context.fill();
+  context.fillStyle = "#ff4d55";
+  drawRoundedRect(context, left + 4, rearY - 5, 7, 3, 1.5);
+  context.fill();
+  drawRoundedRect(context, right - 11, rearY - 5, 7, 3, 1.5);
+  context.fill();
 }
 
-function addVehicleEllipsoid(group, scale, position, material) {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), material);
-  mesh.scale.set(...scale);
-  mesh.position.set(...position);
-  group.add(mesh);
-  return mesh;
+function drawVehicleGlass(context, x, y, width, height, radius) {
+  const gradient = context.createLinearGradient(x, y, x + width, y + height);
+  gradient.addColorStop(0, "#0d1820");
+  gradient.addColorStop(0.55, "#263b48");
+  gradient.addColorStop(1, "#0b1218");
+  context.fillStyle = gradient;
+  context.strokeStyle = "rgba(205,232,246,0.7)";
+  context.lineWidth = 1;
+  drawRoundedRect(context, x, y, width, height, radius);
+  context.fill();
+  context.stroke();
+  context.strokeStyle = "rgba(255,255,255,0.18)";
+  context.beginPath();
+  context.moveTo(x + 3, y + 4);
+  context.lineTo(x + width - 5, y + 2);
+  context.stroke();
 }
 
-function addVehicleTrapezoid(group, size, position, material, topWidthScale, topLengthScale) {
-  const [width, height, length] = size;
-  const bottomWidth = width / 2;
-  const bottomLength = length / 2;
-  const topWidth = bottomWidth * topWidthScale;
-  const topLength = bottomLength * topLengthScale;
-  const bottomY = -height / 2;
-  const topY = height / 2;
-  const vertices = new Float32Array([
-    -bottomWidth, bottomY, -bottomLength, bottomWidth, bottomY, -bottomLength,
-    bottomWidth, bottomY, bottomLength, -bottomWidth, bottomY, bottomLength,
-    -topWidth, topY, -topLength, topWidth, topY, -topLength,
-    topWidth, topY, topLength, -topWidth, topY, topLength
-  ]);
-  const indices = [
-    0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7,
-    0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5,
-    2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7
-  ];
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(...position);
-  group.add(mesh);
-  return mesh;
+function drawRoundedRect(context, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.lineTo(x + width - r, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + r);
+  context.lineTo(x + width, y + height - r);
+  context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  context.lineTo(x + r, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - r);
+  context.lineTo(x, y + r);
+  context.quadraticCurveTo(x, y, x + r, y);
+  context.closePath();
+}
+
+function adjustVehicleColor(hexColor, amount) {
+  const value = Number.parseInt(hexColor.slice(1), 16);
+  const red = Math.max(0, Math.min(255, (value >> 16) + amount));
+  const green = Math.max(0, Math.min(255, ((value >> 8) & 255) + amount));
+  const blue = Math.max(0, Math.min(255, (value & 255) + amount));
+  return `rgb(${red}, ${green}, ${blue})`;
 }
 
 function applyVehicleAppearance() {
