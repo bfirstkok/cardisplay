@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0f1012">
+    <meta name="description" content="Car Smart Display dashboard for weather, air quality, and driving advice.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Car Display">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Car Smart Display</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="top-bar">
+        <section class="clock-panel" aria-label="เวลาและวันที่">
+          <div class="brand-line">
+            <span class="brand-mark" aria-hidden="true"></span>
+          <span>CAR DISPLAY</span>
+          </div>
+          <div class="clock-row">
+            <time id="clockTime" class="clock-time">--:--</time>
+            <div id="clockDate" class="clock-date">กำลังโหลดวันที่</div>
+          </div>
+        </section>
+
+        <div class="header-controls">
+          <section class="status-strip" aria-label="สถานะระบบ">
+            <span id="onlineStatus" class="status-pill">Online</span>
+            <span id="gpsStatus" class="status-pill muted">GPS --</span>
+            <span id="wakeStatus" class="status-pill muted">Wake --</span>
+            <button id="settingsButton" class="icon-button" type="button" aria-label="เปิดการตั้งค่า" title="การตั้งค่า">⚙</button>
+          </section>
+        </div>
+      </header>
+
+      <section id="messagePanel" class="message-panel loading" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+          <h1 id="messageTitle">กำลังค้นหาตำแหน่ง</h1>
+          <p id="messageText">อนุญาต Location เพื่อแสดงอากาศบริเวณที่รถอยู่ตอนนี้</p>
+        </div>
+      </section>
+
+      <section id="dashboardView" class="dashboard-grid" aria-label="Dashboard">
+        <article class="weather-hero panel">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">WEATHER</span>
+              <span class="section-title">สภาพอากาศปัจจุบัน</span>
+            </div>
+            <button id="refreshButton" class="refresh-button" type="button" title="อัปเดตสภาพอากาศ">
+              <span class="refresh-icon" aria-hidden="true">↻</span>
+              <span>อัปเดต</span>
+            </button>
+          </div>
+
+          <div class="hero-weather-layout">
+            <div class="temperature-block">
+              <div class="metric-label">อุณหภูมิ</div>
+              <div class="main-temp"><span id="currentTemp">--</span><span id="temperatureUnit"></span></div>
+              <div class="metric-sub">รู้สึกเหมือน <strong id="feelsLike">--</strong><span id="feelsLikeUnit"></span></div>
+            </div>
+
+            <div class="weather-icon-wrap">
+              <div id="weatherIcon" class="weather-icon" aria-hidden="true">--</div>
+              <div id="weatherCondition" class="condition-text">รอข้อมูลอากาศ</div>
+              <span class="current-location">ตำแหน่งปัจจุบัน</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="advice-panel panel" id="advicePanel">
+          <div class="panel-heading compact-heading">
+            <div>
+              <span class="section-kicker">DRIVING ADVICE</span>
+              <span class="section-title">คำแนะนำระหว่างทาง</span>
+            </div>
+          </div>
+          <div class="advice-content">
+            <span class="advice-icon" aria-hidden="true">!</span>
+            <p id="drivingAdvice" class="advice-text">เมื่อได้ข้อมูลอากาศแล้ว ระบบจะแนะนำการขับขี่แบบสั้น ๆ</p>
+          </div>
+        </article>
+
+        <article class="map-panel panel">
+          <div class="panel-heading compact-heading">
+            <div>
+              <span class="section-kicker">DRIVE MAP</span>
+              <span class="section-title">ตำแหน่งและการเคลื่อนตัว</span>
+            </div>
+          </div>
+
+          <div class="embedded-map-stage">
+            <div id="driveMap" class="drive-map"></div>
+
+            <section class="drive-hud" aria-label="ข้อมูลการขับขี่">
+              <div class="drive-speed">
+                <span class="section-kicker">SPEED</span>
+                <div><strong id="vehicleSpeed">--</strong><span>km/h</span></div>
+              </div>
+              <div class="traffic-summary">
+                <span id="trafficStatus" class="traffic-status">รอข้อมูลการเคลื่อนที่</span>
+                <p id="trafficAdvice">ระบบจะประเมินการเคลื่อนตัวจาก GPS ของโทรศัพท์</p>
+              </div>
+            </section>
+
+            <section id="mapState" class="map-state" role="status" aria-live="polite">กำลังรอตำแหน่ง GPS</section>
+
+            <div class="map-controls" aria-label="เครื่องมือแผนที่">
+              <button id="followVehicleButton" class="map-control-button active" type="button" aria-label="ติดตามตำแหน่งรถ" title="ติดตามตำแหน่งรถ">◎</button>
+              <button id="trafficLayerButton" class="map-control-button active" type="button" aria-label="เปิดหรือปิดข้อมูลจราจร" aria-pressed="true" title="เปิดหรือปิดข้อมูลจราจร">≋</button>
+              <button id="zoomInButton" class="map-control-button" type="button" aria-label="ขยายแผนที่" title="ขยายแผนที่">+</button>
+              <button id="zoomOutButton" class="map-control-button" type="button" aria-label="ย่อแผนที่" title="ย่อแผนที่">−</button>
+            </div>
+
+            <aside id="trafficLegend" class="traffic-legend" aria-label="ระดับการจราจรบนถนนใกล้เคียง">
+              <strong><span class="traffic-live-dot"></span> TRAFFIC LIVE</strong>
+              <span><i class="traffic-line flowing"></i>คล่องตัว</span>
+              <span><i class="traffic-line slow"></i>ชะลอตัว</span>
+              <span><i class="traffic-line dense"></i>หนาแน่น</span>
+              <span><i class="traffic-line jammed"></i>ติดขัด</span>
+            </aside>
+
+            <div class="gps-readout">
+              <span>GPS</span>
+              <strong id="gpsAccuracy">-- m</strong>
+              <span id="vehicleHeading">ทิศ --</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="insights-panel panel">
+          <div class="panel-heading compact-heading">
+            <div>
+              <span class="section-kicker">DETAILS + AIR QUALITY</span>
+              <span class="section-title">สภาพอากาศและคุณภาพอากาศ</span>
+            </div>
+          </div>
+
+          <div class="insights-layout">
+            <div class="compact-metric"><span>ความชื้น</span><strong id="humidity">--</strong><small>%</small></div>
+            <div class="compact-metric"><span>ความเร็วลม</span><strong id="windSpeed">--</strong><small>km/h</small></div>
+            <div class="compact-metric"><span>ปริมาณฝน</span><strong id="precipitation">--</strong><small>mm</small></div>
+            <div class="compact-metric rain-probability">
+              <span>โอกาสฝน</span><strong id="rainProbability">--</strong><small>%</small>
+              <div class="rain-track" aria-hidden="true"><span id="rainBar"></span></div>
+            </div>
+            <div id="airPanel" class="compact-metric air-metric">
+              <span class="metric-label">PM2.5</span>
+              <div class="air-value"><strong id="pm25" class="air-number">--</strong><small>µg/m³</small></div>
+            </div>
+            <div class="compact-metric air-metric">
+              <span class="metric-label">AQI</span>
+              <div class="air-value"><strong id="aqi" class="air-number">--</strong><small>US</small></div>
+              <span id="aqiStatus" class="aqi-status">รอข้อมูล</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="connectivity-panel panel">
+          <div class="panel-heading compact-heading">
+            <div>
+              <span class="section-kicker">SYSTEM</span>
+              <span class="section-title">สถานะการเชื่อมต่อ</span>
+            </div>
+          </div>
+          <dl class="connectivity-list">
+            <div>
+              <dt>อินเทอร์เน็ต</dt>
+              <dd id="networkText">--</dd>
+            </div>
+            <div>
+              <dt>GPS</dt>
+              <dd id="gpsText">--</dd>
+            </div>
+            <div>
+              <dt>อัปเดตล่าสุด</dt>
+              <dd id="lastUpdated">--</dd>
+            </div>
+          </dl>
+        </article>
+      </section>
+    </main>
+
+    <dialog id="settingsDialog" class="settings-dialog">
+      <form method="dialog" class="settings-panel">
+        <div class="settings-header">
+          <div>
+            <span class="section-kicker">DISPLAY CONTROL</span>
+            <h2>การตั้งค่า</h2>
+          </div>
+          <button class="icon-button" value="close" aria-label="ปิดการตั้งค่า">✕</button>
+        </div>
+
+        <label class="setting-row">
+          <span>หน่วยอุณหภูมิ</span>
+          <select id="unitSetting">
+            <option value="celsius">°C</option>
+            <option value="fahrenheit">°F</option>
+          </select>
+        </label>
+
+        <label class="setting-row">
+          <span>อัปเดตอัตโนมัติ</span>
+          <select id="refreshIntervalSetting">
+            <option value="300000">5 นาที</option>
+            <option value="600000">10 นาที</option>
+            <option value="900000">15 นาที</option>
+            <option value="1800000">30 นาที</option>
+          </select>
+        </label>
+
+        <label class="setting-row switch-row">
+          <span>คำแนะนำการขับขี่</span>
+          <input id="adviceSetting" type="checkbox">
+        </label>
+
+        <label class="setting-row switch-row">
+          <span>คุณภาพอากาศ</span>
+          <input id="airQualitySetting" type="checkbox">
+        </label>
+
+        <label class="setting-row">
+          <span>โมเดลรถ</span>
+          <select id="vehicleModelSetting">
+            <optgroup label="EV / Electric">
+              <option value="tesla-model3">Tesla Model 3</option>
+              <option value="tesla-modely">Tesla Model Y</option>
+              <option value="porsche-taycan">Porsche Taycan</option>
+              <option value="bmw-i4">BMW i4</option>
+              <option value="mg4">MG4 Electric</option>
+            </optgroup>
+            <optgroup label="Sport / Sedan / City">
+              <option value="mercedes-amg-gt">Mercedes-AMG GT</option>
+              <option value="honda-civic">Honda Civic</option>
+              <option value="toyota-yaris">Toyota Yaris</option>
+              <option value="mini-cooper">MINI Cooper</option>
+            </optgroup>
+            <optgroup label="Pickup / Van / SUV">
+              <option value="ford-ranger">Ford Ranger</option>
+              <option value="toyota-hilux">Toyota Hilux</option>
+              <option value="isuzu-dmax">Isuzu D-Max</option>
+              <option value="hyundai-staria">Hyundai Staria</option>
+              <option value="volvo-xc60">Volvo XC60</option>
+            </optgroup>
+          </select>
+        </label>
+
+        <fieldset class="vehicle-color-setting">
+          <legend>สีรถ</legend>
+          <div class="vehicle-preview" aria-label="ตัวอย่างรถที่เลือก">
+            <div id="vehiclePreview" class="vehicle-preview-canvas"></div>
+            <strong id="vehicleModelName" class="vehicle-model-name">Tesla Model 3</strong>
+          </div>
+          <div class="color-swatches">
+            <label class="color-swatch mint" title="Mint">
+              <input type="radio" name="vehicleColor" value="mint" aria-label="สีเขียว Mint">
+              <span></span>
+            </label>
+            <label class="color-swatch blue" title="Blue">
+              <input type="radio" name="vehicleColor" value="blue" aria-label="สีน้ำเงิน">
+              <span></span>
+            </label>
+            <label class="color-swatch red" title="Red">
+              <input type="radio" name="vehicleColor" value="red" aria-label="สีแดง">
+              <span></span>
+            </label>
+            <label class="color-swatch white" title="White">
+              <input type="radio" name="vehicleColor" value="white" aria-label="สีขาว">
+              <span></span>
+            </label>
+            <label class="color-swatch yellow" title="Yellow">
+              <input type="radio" name="vehicleColor" value="yellow" aria-label="สีเหลือง">
+              <span></span>
+            </label>
+            <label class="color-swatch graphite" title="Graphite">
+              <input type="radio" name="vehicleColor" value="graphite" aria-label="สีเทา Graphite">
+              <span></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <label class="setting-row switch-row">
+          <span>เปิดหน้าจอค้างไว้</span>
+          <input id="wakeLockSetting" type="checkbox">
+        </label>
+      </form>
+    </dialog>
+
+    <script src="google-maps-config.js" defer></script>
+    <script src="vendor/three/three.min.js" defer></script>
+    <script src="app.js" defer></script>
+  </body>
+</html>
