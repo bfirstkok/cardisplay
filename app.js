@@ -208,15 +208,19 @@ async function initializeDrivingMap() {
     el.driveMap.replaceChildren(mapCanvas);
     state.map = new Map(mapCanvas, {
       center: { lat: 13.7563, lng: 100.5018 },
-      zoom: 18,
-      tilt: 67.5,
+      zoom: 17.5,
+      tilt: 62,
       heading: 0,
       renderingType: RenderingType.VECTOR,
       tiltInteractionEnabled: true,
       headingInteractionEnabled: true,
       gestureHandling: "greedy",
       disableDefaultUI: true,
-      clickableIcons: false
+      clickableIcons: false,
+      styles: [
+        { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
+        { featureType: "transit", elementType: "labels.icon", stylers: [{ visibility: "off" }] }
+      ]
     });
     state.trafficLayer = new TrafficLayer();
     state.trafficLayer.setMap(state.map);
@@ -409,9 +413,9 @@ function centerMapOnPosition(position, animate = true) {
   const lookAhead = calculateDestinationPoint(position, state.vehicleHeading, 55);
   state.map.moveCamera({
     center: { lat: lookAhead.latitude, lng: lookAhead.longitude },
-    zoom: Math.max(18, state.map.getZoom() || 18),
+    zoom: Math.max(17.5, state.map.getZoom() || 17.5),
     heading: state.vehicleHeading,
-    tilt: 67.5
+    tilt: 62
   });
   updateVehicleMarkerRotation();
 }

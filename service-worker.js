@@ -1,4 +1,4 @@
-const CACHE_NAME = "car-smart-display-v23";
+const CACHE_NAME = "car-smart-display-v24";
 const APP_SHELL = [
   "./",
   "./index.html",
