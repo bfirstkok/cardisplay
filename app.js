@@ -90,10 +90,12 @@ const el = {
   vehiclePreview: document.querySelector("#vehiclePreview"),
   vehicleModelName: document.querySelector("#vehicleModelName"),
   dashboardView: document.querySelector("#dashboardView"),
+  mapPanel: document.querySelector(".map-panel"),
   driveHud: document.querySelector(".drive-hud"),
   driveMap: document.querySelector("#driveMap"),
   mapState: document.querySelector("#mapState"),
   trafficLayerButton: document.querySelector("#trafficLayerButton"),
+  fullscreenMapButton: document.querySelector("#fullscreenMapButton"),
   followVehicleButton: document.querySelector("#followVehicleButton"),
   zoomInButton: document.querySelector("#zoomInButton"),
   zoomOutButton: document.querySelector("#zoomOutButton"),
@@ -126,6 +128,7 @@ document.addEventListener("DOMContentLoaded", init);
 
 function init() {
   bindEvents();
+  el.fullscreenMapButton.hidden = !document.fullscreenEnabled;
   applySettingsToControls();
   initializeDrivingMap();
   startPositionTracking();
@@ -150,6 +153,7 @@ function bindEvents() {
   });
   el.followVehicleButton.addEventListener("click", enableVehicleFollow);
   el.trafficLayerButton.addEventListener("click", toggleTrafficLayer);
+  el.fullscreenMapButton.addEventListener("click", toggleMapFullscreen);
   el.zoomInButton.addEventListener("click", () => changeMapRange(0.72));
   el.zoomOutButton.addEventListener("click", () => changeMapRange(1.35));
 
@@ -189,6 +193,7 @@ function bindEvents() {
   });
 
   window.addEventListener("beforeunload", stopPositionTracking);
+  document.addEventListener("fullscreenchange", updateFullscreenMapButton);
 }
 
 async function initializeDrivingMap() {
@@ -454,6 +459,26 @@ function toggleTrafficLayer() {
   el.trafficLayerButton.classList.toggle("active", state.trafficVisible);
   el.trafficLayerButton.setAttribute("aria-pressed", String(state.trafficVisible));
   document.querySelector("#trafficLegend")?.classList.toggle("hidden", !state.trafficVisible);
+}
+
+async function toggleMapFullscreen() {
+  if (!el.mapPanel || !document.fullscreenEnabled) return;
+  try {
+    if (document.fullscreenElement === el.mapPanel) await document.exitFullscreen();
+    else await el.mapPanel.requestFullscreen();
+  } catch (error) {
+    console.warn("Map fullscreen request failed", error);
+  }
+}
+
+function updateFullscreenMapButton() {
+  const isFullscreen = document.fullscreenElement === el.mapPanel;
+  el.fullscreenMapButton.classList.toggle("active", isFullscreen);
+  el.fullscreenMapButton.setAttribute("aria-pressed", String(isFullscreen));
+  el.fullscreenMapButton.title = isFullscreen ? "ออกจากแผนที่เต็มจอ" : "ขยายแผนที่เต็มจอ";
+  window.setTimeout(() => {
+    if (state.map && window.google?.maps?.event) google.maps.event.trigger(state.map, "resize");
+  }, 80);
 }
 
 function enableVehicleFollow() {
